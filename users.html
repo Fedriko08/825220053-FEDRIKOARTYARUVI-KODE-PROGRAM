@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Kelola User | Fitbox Inventory</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f8f9fa; padding: 2rem; }
+    .card { border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card p-4">
+      <h3 class="text-center mb-4">Kelola Data User</h3>
+
+      <!-- Form Tambah User -->
+      <div class="row g-2 mb-3">
+        <div class="col-md-4">
+          <input type="text" id="namaUser" class="form-control" placeholder="Nama User">
+        </div>
+        <div class="col-md-3">
+          <input type="email" id="email" class="form-control" placeholder="Email">
+        </div>
+        <div class="col-md-2">
+          <input type="password" id="password" class="form-control" placeholder="Password">
+        </div>
+        <div class="col-md-2">
+          <select id="role" class="form-select">
+            <option value="admin">Admin</option>
+            <option value="owner">Owner</option>
+          </select>
+        </div>
+        <div class="col-md-1">
+          <button id="tambahUser" class="btn btn-success w-100">+</button>
+        </div>
+      </div>
+
+      <!-- Tabel User -->
+      <table class="table table-bordered align-middle text-center">
+        <thead class="table-dark">
+          <tr>
+            <th width="8%">ID</th>
+            <th>Nama User</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th width="18%">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="dataUser"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = '/PROJECT_SKRIPSI_INVENTORY/api/users.php';
+    const tbody = document.getElementById('dataUser');
+
+    // === Load semua user ===
+    async function loadUser() {
+      const res = await fetch(API);
+      const data = await res.json();
+
+      tbody.innerHTML = data.map(u => `
+        <tr>
+          <td>${u.idUser}</td>
+          <td><input class="form-control namaEdit" data-id="${u.idUser}" value="${u.namaUser}"></td>
+          <td><input class="form-control emailEdit" data-id="${u.idUser}" value="${u.email}"></td>
+          <td>
+            <select class="form-select roleEdit" data-id="${u.idUser}">
+              <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+              <option value="owner" ${u.role === 'owner' ? 'selected' : ''}>Owner</option>
+            </select>
+          </td>
+          <td>
+            <button class="btn btn-primary btn-sm simpan" data-id="${u.idUser}">Simpan</button>
+            <button class="btn btn-danger btn-sm hapus" data-id="${u.idUser}">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.simpan').forEach(btn => btn.addEventListener('click', editUser));
+      document.querySelectorAll('.hapus').forEach(btn => btn.addEventListener('click', hapusUser));
+    }
+
+    // === Tambah user baru ===
+    async function tambahUser() {
+      const namaUser = document.getElementById('namaUser').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const role = document.getElementById('role').value;
+
+      if (!namaUser || !email || !password) {
+        alert('Semua field harus diisi!');
+        return;
+      }
+
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ namaUser, email, password, role })
+      });
+      const result = await res.json();
+
+      if (result.success) {
+        alert('User berhasil ditambahkan!');
+        document.getElementById('namaUser').value = '';
+        document.getElementById('email').value = '';
+        document.getElementById('password').value = '';
+        loadUser();
+      } else {
+        alert('Gagal menambah user: ' + result.message);
+      }
+    }
+
+    // === Edit user ===
+    async function editUser(e) {
+      const id = e.target.dataset.id;
+      const namaUser = document.querySelector(`.namaEdit[data-id="${id}"]`).value.trim();
+      const email = document.querySelector(`.emailEdit[data-id="${id}"]`).value.trim();
+      const role = document.querySelector(`.roleEdit[data-id="${id}"]`).value;
+
+      const res = await fetch(API, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idUser: id, namaUser, email, role })
+      });
+
+      const result = await res.json();
+      if (result.success) {
+        alert('User berhasil diperbarui!');
+        loadUser();
+      } else {
+        alert('Gagal update user: ' + result.message);
+      }
+    }
+
+    // === Hapus user ===
+    async function hapusUser(e) {
+      const id = e.target.dataset.id;
+      if (!confirm('Yakin ingin menghapus user ini?')) return;
+
+      const res = await fetch(API + '?id=' + id, { method: 'DELETE' });
+      const result = await res.json();
+
+      if (result.success) {
+        alert('User berhasil dihapus!');
+        loadUser();
+      } else {
+        alert('Gagal menghapus user: ' + result.message);
+      }
+    }
+
+    document.getElementById('tambahUser').addEventListener('click', tambahUser);
+    loadUser();
+  </script>
+</body>
+</html>

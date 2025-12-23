@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Laporan Stok | Fitbox Inventory</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f8f9fa; padding: 2rem; }
+    .card { border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+
+    .stok-tipis { background: #fff3cd !important; }
+    .stok-bahaya { background: #f8d7da !important; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="card p-4">
+      <h3 class="text-center mb-4">Laporan Stok Barang</h3>
+
+      <!-- FILTER KATEGORI -->
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <label class="form-label">Filter Kategori</label>
+          <select id="filterKategori" class="form-select">
+            <option value="all">Semua Kategori</option>
+          </select>
+        </div>
+
+        <div class="col-md-8 text-end">
+          <label class="form-label">&nbsp;</label><br>
+          <button id="export" class="btn btn-success">Ekspor ke CSV</button>
+        </div>
+      </div>
+
+      <table class="table table-bordered text-center align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>ID Produk</th>
+            <th>Nama Produk</th>
+            <th>Kategori</th>
+            <th>Supplier</th>
+            <th>Jumlah</th>
+            <th>Harga</th>
+            <th>Total Nilai</th>
+            <th>Warning</th>
+          </tr>
+        </thead>
+        <tbody id="data"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+const API = "/PROJECT_SKRIPSI_INVENTORY/api/laporanstok.php";
+
+let DATA = [];
+let KATEGORI = [];
+
+// batas warning stok
+const LIMIT_TIPIS = 10;
+const LIMIT_BAHAYA = 5;
+
+// =============== LOAD DATA ===============
+(async function() {
+  const res = await fetch(API);
+  DATA = await res.json();
+
+  KATEGORI = [...new Set(DATA.map(x => x.namaKategori))];
+
+  document.getElementById("filterKategori").innerHTML =
+    `<option value="all">Semua Kategori</option>` +
+    KATEGORI.map(k => `<option value="${k}">${k}</option>`).join("");
+
+  renderTable(DATA);
+})();
+
+// =============== RENDER TABEL ===============
+function renderTable(list) {
+  const tbody = document.getElementById("data");
+
+  tbody.innerHTML = list.map(p => {
+
+    let stok = Number(p.jumlah);
+    let harga = Number(p.harga);
+    let warning = "-";
+    let warnClass = "";
+
+    if (stok < LIMIT_BAHAYA) {
+      warnClass = "stok-bahaya";
+      warning = "Sangat Tipis!";
+    } 
+    else if (stok < LIMIT_TIPIS) {
+      warnClass = "stok-tipis";
+      warning = "Stok Tipis";
+    }
+
+    return `
+      <tr class="${warnClass}">
+        <td>${p.idProduk}</td>
+        <td>${p.namaProduk}</td>
+        <td>${p.namaKategori}</td>
+        <td>${p.namasupplier}</td>
+        <td>${stok}</td>
+        <td>Rp ${harga.toLocaleString()}</td>
+        <td>Rp ${(stok * harga).toLocaleString()}</td>
+        <td>${warning}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// =============== FILTER KATEGORI ===============
+document.getElementById("filterKategori").addEventListener("change", (e) => {
+  const kategori = e.target.value;
+
+  if (kategori === "all") {
+    renderTable(DATA);
+  } else {
+    renderTable(DATA.filter(p => p.namaKategori === kategori));
+  }
+});
+
+// =============== EXPORT CSV ===============
+document.getElementById("export").addEventListener("click", () => {
+  window.location.href = API + "?export=csv";
+});
+</script>
+</body>
+</html>
